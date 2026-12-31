@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: cornholebuddy
+  profiles:
+    default: camp
+    group:
+      desktop:
+        - camp

@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+## local docs ###
+*.db
+*.db-shm
+*.db-wal
+cornholebuddy.code-workspace
+firmware/esp32_button_box/.gitignore
+.gitattributes

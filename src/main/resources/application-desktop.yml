@@ -1,0 +1,6 @@
+server:
+  address: 0.0.0.0
+spring:
+  datasource:
+    url: jdbc:sqlite:${DB_DEV_FILE:cornhole-dev.db}
+    driver-class-name: org.sqlite.JDBC

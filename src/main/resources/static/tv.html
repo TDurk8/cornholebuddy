@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>CornholeBuddy Court Score</title>
+	<style>
+		* { box-sizing: border-box; }
+
+		body {
+			min-width: 320px;
+			min-height: 100vh;
+			margin: 0;
+			padding: 28px;
+			color: #f5f2e8;
+			background-color: #174536;
+			font-family: Georgia, "Times New Roman", serif;
+		}
+
+		header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			max-width: 1500px;
+			margin: 0 auto 34px;
+			font-family: "Trebuchet MS", sans-serif;
+		}
+
+		.brand { font-size: 22px; font-weight: 700; }
+		.network { color: #c6d6cc; font-size: 16px; }
+		.network.offline { color: #ffd078; }
+
+		main {
+			max-width: 1500px;
+			margin: 0 auto;
+			padding: 34px;
+			color: #17241f;
+			background: #f5f2e8;
+			border-top: 7px solid #e6a83b;
+			box-shadow: 0 18px 45px rgba(5, 26, 19, 0.22);
+		}
+
+		.court-heading {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			margin-bottom: 24px;
+		}
+
+		h1 { margin: 0; font-size: 28px; font-weight: 500; }
+		.updated { color: #64736c; font: 15px "Trebuchet MS", sans-serif; }
+
+		.scoreboard {
+			display: table;
+			width: 100%;
+			table-layout: fixed;
+			border-spacing: 16px 0;
+			margin-left: -16px;
+		}
+
+		.player {
+			display: table-cell;
+			width: 50%;
+			vertical-align: top;
+			height: 310px;
+			padding: 28px;
+			text-align: center;
+			background: #fffefa;
+			border: 1px solid #d6d7ce;
+		}
+
+		.player:last-child { border-bottom: 7px solid #bd5544; }
+		.player:first-child { border-bottom: 7px solid #2b6552; }
+		.player-name { color: #64736c; font: 700 20px "Trebuchet MS", sans-serif; }
+		.score { margin: 18px 0 12px; font: 700 150px/1 "Trebuchet MS", sans-serif; }
+		.player-status { min-height: 24px; color: #174536; font: 700 17px "Trebuchet MS", sans-serif; }
+
+		footer {
+			display: flex;
+			justify-content: space-between;
+			gap: 16px;
+			margin-top: 22px;
+			color: #64736c;
+			font: 15px "Trebuchet MS", sans-serif;
+		}
+
+		#error { color: #8d3729; }
+
+		.controller-status {
+			margin-top: 20px;
+			padding: 14px 18px;
+			color: #263d2d;
+			background: #e4eee6;
+			border: 1px solid #c5d6c9;
+			font: 700 17px "Trebuchet MS", sans-serif;
+		}
+
+		.controller-light {
+			display: inline-block;
+			width: 14px;
+			height: 14px;
+			margin-right: 10px;
+			background: #b6382e;
+			border-radius: 50%;
+			vertical-align: middle;
+		}
+
+		.controller-status.connected .controller-light { background: #2b8a3e; }
+		.controller-last-seen { margin-left: 12px; color: #64736c; font-size: 14px; font-weight: 400; }
+
+		@media (max-width: 700px) {
+			body { padding: 16px; background-image: none; }
+			header { margin-bottom: 18px; }
+			main { padding: 20px 14px; }
+			.scoreboard { border-spacing: 8px 0; margin-left: -8px; }
+			.player { height: 210px; padding: 20px 8px; }
+			.score { margin: 20px 0; font-size: 84px; }
+			h1 { font-size: 23px; }
+			.player-name { font-size: 16px; }
+			footer { flex-direction: column; }
+		}
+	</style>
+</head>
+<body>
+	<header>
+		<div class="brand">CornholeBuddy</div>
+		<div id="network" class="network" role="status">Connecting...</div>
+	</header>
+	<main>
+		<div class="court-heading">
+			<h1 id="court-title">Court 1</h1>
+			<div id="updated" class="updated">Waiting for score</div>
+		</div>
+		<section class="scoreboard" aria-live="polite" aria-label="Current score">
+			<div class="player">
+				<div id="team-a-name" class="player-name">Team A</div>
+				<div id="team-a-score" class="score">0</div>
+				<div id="team-a-status" class="player-status"></div>
+			</div>
+			<div class="player">
+				<div id="team-b-name" class="player-name">Team B</div>
+				<div id="team-b-score" class="score">0</div>
+				<div id="team-b-status" class="player-status"></div>
+			</div>
+		</section>
+		<footer>
+			<div id="last-action">No turns yet</div>
+			<div id="error"></div>
+		</footer>
+		<div id="controller-status" class="controller-status disconnected" role="status" aria-live="polite">
+			<span class="controller-light" aria-hidden="true"></span>
+			<span id="controller-label">No scoring controller detected</span>
+			<span id="controller-last-seen" class="controller-last-seen"></span>
+		</div>
+	</main>
+	<script>
+		var courtMatch = /(?:\?|&)court=([^&]*)/.exec(window.location.search);
+		var courtNumber = courtMatch ? decodeURIComponent(courtMatch[1].replace(/\+/g, " ")) : "1";
+		var courtId = "court-" + courtNumber;
+		var actionLabels = {
+			TEAM_A_TURN: "Team A scored",
+			TEAM_B_TURN: "Team B scored",
+			UNDO_TURN: "Last turn undone",
+			NO_ACTION: "No turns yet"
+		};
+
+		document.getElementById("court-title").textContent = "Court " + courtNumber;
+
+		function setOffline(message) {
+			var network = document.getElementById("network");
+			network.textContent = message;
+			network.className = "network offline";
+			document.getElementById("error").textContent = message;
+		}
+
+		function displayScore(state) {
+			var network = document.getElementById("network");
+			var controllerStatus = document.getElementById("controller-status");
+			var controllerId = state.controllingDeviceId || "No device";
+			var isConnected = state.deviceConnected === true;
+			document.getElementById("team-a-name").textContent = state.teamAName;
+			document.getElementById("team-b-name").textContent = state.teamBName;
+			document.getElementById("team-a-score").textContent = state.teamAScore;
+			document.getElementById("team-b-score").textContent = state.teamBScore;
+			document.getElementById("team-a-status").textContent = state.winner === state.teamAName ? "WINNER" : "";
+			document.getElementById("team-b-status").textContent = state.winner === state.teamBName ? "WINNER" : "";
+			document.getElementById("last-action").textContent = actionLabels[state.lastAction] || state.lastAction;
+			document.getElementById("updated").textContent = "Updated " + new Date(state.updatedAt).toLocaleTimeString();
+			document.getElementById("error").textContent = "";
+			document.getElementById("controller-label").textContent = "Scoring controller: " + controllerId + " - " + (isConnected ? "Connected" : "Disconnected");
+			document.getElementById("controller-last-seen").textContent = state.deviceLastSeenAt ? "Last contact " + new Date(state.deviceLastSeenAt).toLocaleTimeString() : "";
+			controllerStatus.className = "controller-status " + (isConnected ? "connected" : "disconnected");
+			network.textContent = "Live - refreshing every second";
+			network.className = "network";
+		}
+
+		function refreshScore() {
+			var request;
+			var completed = false;
+			try {
+				request = new XMLHttpRequest();
+				request.open("GET", "/api/courts/" + encodeURIComponent(courtId) + "/state?ts=" + new Date().getTime(), true);
+				request.timeout = 5000;
+				request.onreadystatechange = function () {
+					if (request.readyState !== 4 || completed) return;
+					completed = true;
+					if (request.status >= 200 && request.status < 300) {
+						try {
+							displayScore(JSON.parse(request.responseText));
+						} catch (error) {
+							setOffline("Could not read the score response");
+						}
+					} else {
+						setOffline("Score request failed (" + request.status + ")");
+					}
+					window.setTimeout(refreshScore, 1000);
+				};
+				request.onerror = function () {
+					if (completed) return;
+					completed = true;
+					setOffline("Cannot reach the scoreboard API");
+					window.setTimeout(refreshScore, 2000);
+				};
+				request.ontimeout = function () {
+					if (completed) return;
+					completed = true;
+					setOffline("Score request timed out");
+					window.setTimeout(refreshScore, 2000);
+				};
+				request.send(null);
+			} catch (error) {
+				setOffline("This TV browser cannot request live scores");
+				window.setTimeout(refreshScore, 3000);
+			}
+		}
+
+		refreshScore();
+	</script>
+</body>
+</html>
